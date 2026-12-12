@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Keuangan Keluarga</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#059669">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- LAYAR LOGIN PIN -->
+  <div id="loginScreen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-icon">🏡</div>
+      <h2>Keuangan Keluarga</h2>
+      <p class="subtitle">Pilih pengguna & masukkan PIN keluarga</p>
+
+      <div class="role-selector">
+        <button type="button" class="role-btn active" data-role="Suami" onclick="selectRole('Suami', this)">👨 Suami</button>
+        <button type="button" class="role-btn" data-role="Istri" onclick="selectRole('Istri', this)">👩 Istri</button>
+      </div>
+
+      <input type="password" id="pinInput" class="pin-input" maxlength="6" inputmode="numeric" placeholder="••••" onkeyup="if(event.key==='Enter') handleLogin()">
+      <button type="button" id="btnLogin" class="btn-primary full-width" onclick="handleLogin()">Masuk Aplikasi</button>
+      <p id="loginError" class="error-text"></p>
+      <small class="hint-text">PIN default awal: <b>1234</b></small>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appContainer" class="app-wrapper hidden">
+
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <span class="badge-user" id="activeUserBadge">👨 Suami</span>
+          <h1 id="headerTitle">Keuangan Keluarga</h1>
+        </div>
+        <div class="month-picker-wrap">
+          <input type="month" id="monthFilter" class="month-input" onchange="loadData()">
+        </div>
+      </div>
+
+      <div class="balance-card">
+        <div class="balance-label">Total Saldo Semua Dompet</div>
+        <div class="balance-amount" id="totalSaldoText">Rp 0</div>
+        <div class="cashflow-row">
+          <div class="cf-item">
+            <span class="cf-dot in">↓</span>
+            <div>
+              <small>Pemasukan</small>
+              <strong id="totalMasukText">Rp 0</strong>
+            </div>
+          </div>
+          <div class="cf-divider"></div>
+          <div class="cf-item">
+            <span class="cf-dot out">↑</span>
+            <div>
+              <small>Pengeluaran</small>
+              <strong id="totalKeluarText">Rp 0</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <div class="section-header">
+          <h3>Dompet & Rekening</h3>
+          <button class="btn-link" onclick="switchTab('settings')">+ Kelola</button>
+        </div>
+        <div id="walletGrid" class="wallet-grid"></div>
+
+        <div class="card goal-card">
+          <div class="goal-header">
+            <div>
+              <span class="goal-tag">🎯 Target Tabungan</span>
+              <h4 id="goalNameText">Dana Darurat Keluarga</h4>
+            </div>
+            <span class="goal-percent" id="goalPercentText">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="goalProgressBar" class="progress-fill emerald" style="width: 0%"></div>
+          </div>
+          <div class="goal-footer">
+            <span id="goalCurrentText">Rp 0</span>
+            <span id="goalTargetText">Target: Rp 20.000.000</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <h3>Proporsi Pengeluaran Bulan Ini</h3>
+          </div>
+          <div class="chart-box">
+            <canvas id="expenseChart"></canvas>
+            <p id="emptyChartMsg" class="empty-state hidden">Belum ada pengeluaran pada bulan ini.</p>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h3>Transaksi Terakhir</h3>
+          <button class="btn-link" onclick="switchTab('history')">Lihat Semua</button>
+        </div>
+        <div id="recentTransactionsList" class="trx-list"></div>
+      </section>
+
+      <!-- TAB 2: CATAT TRANSAKSI -->
+      <section id="tab-add" class="tab-panel">
+        <div class="card">
+          <h3 class="form-title">Catat Transaksi Baru</h3>
+
+          <div class="type-tabs">
+            <button type="button" class="type-btn active out" data-type="Keluar" onclick="setTrxType('Keluar', this)">Pengeluaran</button>
+            <button type="button" class="type-btn in" data-type="Masuk" onclick="setTrxType('Masuk', this)">Pemasukan</button>
+            <button type="button" class="type-btn trf" data-type="Transfer" onclick="setTrxType('Transfer', this)">Transfer</button>
+          </div>
+
+          <form id="trxForm" onsubmit="submitTransaction(event)">
+            <div class="form-group">
+              <label>Nominal (Rp)</label>
+              <input type="text" id="trxNominal" class="input-nominal" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)" required>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Tanggal</label>
+                <input type="date" id="trxTanggal" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label>Dicatat Oleh</label>
+                <select id="trxPencatat" class="form-control">
+                  <option value="Suami">👨 Suami</option>
+                  <option value="Istri">👩 Istri</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label id="labelDompetAsal">Sumber Dompet</label>
+              <select id="trxDompetAsal" class="form-control" required></select>
+            </div>
+
+            <div class="form-group hidden" id="groupDompetTujuan">
+              <label>Dompet Tujuan Transfer</label>
+              <select id="trxDompetTujuan" class="form-control"></select>
+            </div>
+
+            <div class="form-group" id="groupKategori">
+              <label>Kategori</label>
+              <select id="trxKategori" class="form-control" required></select>
+            </div>
+
+            <div class="form-group">
+              <label>Catatan Singkat (Opsional)</label>
+              <input type="text" id="trxCatatan" class="form-control" placeholder="Misal: Beli sayur & lauk, Token listrik...">
+            </div>
+
+            <button type="submit" id="btnSaveTrx" class="btn-primary full-width">Simpan Transaksi</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: ANGGARAN -->
+      <section id="tab-budget" class="tab-panel">
+        <div class="card">
+          <div class="section-header">
+            <h3>Anggaran Belanja Bulanan</h3>
+            <button class="btn-link" onclick="switchTab('settings')">Atur Limit</button>
+          </div>
+          <p class="text-muted small">Pantau batas pengeluaran keluarga agar tetap aman hingga akhir bulan.</p>
+          <div id="budgetList" class="budget-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RIWAYAT -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card filter-bar">
+          <input type="text" id="searchTrx" class="form-control" placeholder="Cari catatan / kategori..." oninput="renderHistoryList()">
+          <select id="filterTipeTrx" class="form-control" onchange="renderHistoryList()">
+            <option value="ALL">Semua Tipe</option>
+            <option value="Keluar">Pengeluaran</option>
+            <option value="Masuk">Pemasukan</option>
+            <option value="Transfer">Transfer</option>
+          </select>
+        </div>
+        <div id="fullTransactionsList" class="trx-list"></div>
+      </section>
+
+      <!-- TAB 5: PENGATURAN -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <h3>Tambah Dompet / Rekening</h3>
+          <div class="form-row">
+            <div class="form-group" style="flex: 0.35;">
+              <label>Ikon</label>
+              <select id="newWalletIcon" class="form-control">
+                <option value="💵">💵</option>
+                <option value="🏦">🏦</option>
+                <option value="📱">📱</option>
+                <option value="💰">💰</option>
+                <option value="💳">💳</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Nama Dompet</label>
+              <input type="text" id="newWalletName" class="form-control" placeholder="Misal: BCA / ShopeePay">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Saldo Awal (Rp)</label>
+            <input type="text" id="newWalletBalance" class="form-control" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)">
+          </div>
+          <button type="button" class="btn-primary full-width" onclick="handleAddWallet()">+ Tambah Dompet</button>
+        </div>
+
+        <div class="card">
+          <h3>Tambah / Ubah Budget Kategori</h3>
+          <div class="form-group">
+            <label>Pilih Kategori (atau Buat Baru)</label>
+            <select id="editKatSelect" class="form-control" onchange="fillCategoryForm()">
+              <option value="">-- Buat Kategori Baru --</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tipe</label>
+              <select id="editKatTipe" class="form-control">
+                <option value="Keluar">Pengeluaran</option>
+                <option value="Masuk">Pemasukan</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Warna Grafik</label>
+              <input type="color" id="editKatWarna" class="form-control color-input" value="#059669">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Nama Kategori</label>
+            <input type="text" id="editKatNama" class="form-control" placeholder="Misal: Popok & Susu Anak">
+          </div>
+          <div class="form-group">
+            <label>Limit Anggaran Bulanan (Rp)</label>
+            <input type="text" id="editKatLimit" class="form-control" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)">
+          </div>
+          <button type="button" class="btn-primary full-width" onclick="handleSaveCategory()">Simpan Kategori & Limit</button>
+        </div>
+
+        <div class="card">
+          <h3>Profil Keluarga & Keamanan</h3>
+          <div class="form-group">
+            <label>Judul Aplikasi / Nama Keluarga</label>
+            <input type="text" id="setNamaKeluarga" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>Nama Target Tabungan</label>
+            <input type="text" id="setTargetNama" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>Nominal Target Tabungan (Rp)</label>
+            <input type="text" id="setTargetNominal" class="form-control" inputmode="numeric" oninput="formatRupiahInput(this)">
+          </div>
+          <div class="form-group">
+            <label>Ubah PIN Login (4-6 Angka)</label>
+            <input type="password" id="setNewPin" class="form-control" maxlength="6" inputmode="numeric" placeholder="Kosongkan jika tidak diubah">
+          </div>
+          <button type="button" class="btn-primary full-width" onclick="handleSaveSettings()">Simpan Pengaturan</button>
+        </div>
+
+        <button type="button" class="btn-outline full-width" onclick="logoutApp()">Kunci Aplikasi (Logout)</button>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+        <span class="nav-icon">📊</span>
+        <span>Ringkasan</span>
+      </button>
+      <button class="nav-item" data-tab="budget" onclick="switchTab('budget')">
+        <span class="nav-icon">🎯</span>
+        <span>Anggaran</span>
+      </button>
+      <button class="nav-item nav-fab" data-tab="add" onclick="switchTab('add')">
+        <span class="fab-circle">+</span>
+      </button>
+      <button class="nav-item" data-tab="history" onclick="switchTab('history')">
+        <span class="nav-icon">🧾</span>
+        <span>Riwayat</span>
+      </button>
+      <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+        <span class="nav-icon">⚙️</span>
+        <span>Atur</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="loaderOverlay" class="loader-overlay hidden">
+    <div class="spinner"></div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxwOgMo1bNgT9tS8H9A4oFE-1FsH0Mxq2SLReqnqAhjtOsJscOVKHN7ygYaxdK32O6b/exec";
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
