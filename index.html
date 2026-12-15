@@ -69,6 +69,7 @@
     </header>
 
     <main class="main-content">
+
       <!-- TAB 1: DASHBOARD -->
       <section id="tab-dashboard" class="tab-panel active">
         <div class="section-header">
@@ -111,10 +112,10 @@
         <div id="recentTransactionsList" class="trx-list"></div>
       </section>
 
-      <!-- TAB 2: CATAT TRANSAKSI -->
+      <!-- TAB 2: CATAT / EDIT TRANSAKSI -->
       <section id="tab-add" class="tab-panel">
         <div class="card">
-          <h3 class="form-title">Catat Transaksi Baru</h3>
+          <h3 class="form-title" id="trxFormTitle">Catat Transaksi Baru</h3>
 
           <div class="type-tabs">
             <button type="button" class="type-btn active out" data-type="Keluar" onclick="setTrxType('Keluar', this)">Pengeluaran</button>
@@ -123,6 +124,8 @@
           </div>
 
           <form id="trxForm" onsubmit="submitTransaction(event)">
+            <input type="hidden" id="trxId" value="">
+
             <div class="form-group">
               <label>Nominal (Rp)</label>
               <input type="text" id="trxNominal" class="input-nominal" inputmode="numeric" placeholder="0" oninput="formatRupiahInput(this)" required>
@@ -163,6 +166,7 @@
             </div>
 
             <button type="submit" id="btnSaveTrx" class="btn-primary full-width">Simpan Transaksi</button>
+            <button type="button" id="btnCancelEdit" class="btn-secondary full-width hidden" onclick="cancelEditTransaction()">Batal Edit</button>
           </form>
         </div>
       </section>
@@ -179,7 +183,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: RIWAYAT -->
+      <!-- TAB 4: RIWAYAT LENGKAP -->
       <section id="tab-history" class="tab-panel">
         <div class="card filter-bar">
           <input type="text" id="searchTrx" class="form-control" placeholder="Cari catatan / kategori..." oninput="renderHistoryList()">
@@ -275,6 +279,7 @@
 
         <button type="button" class="btn-outline full-width" onclick="logoutApp()">Kunci Aplikasi (Logout)</button>
       </section>
+
     </main>
 
     <nav class="bottom-nav">
@@ -286,7 +291,7 @@
         <span class="nav-icon">🎯</span>
         <span>Anggaran</span>
       </button>
-      <button class="nav-item nav-fab" data-tab="add" onclick="switchTab('add')">
+      <button class="nav-item nav-fab" data-tab="add" onclick="openAddTab()">
         <span class="fab-circle">+</span>
       </button>
       <button class="nav-item" data-tab="history" onclick="switchTab('history')">
@@ -298,6 +303,7 @@
         <span>Atur</span>
       </button>
     </nav>
+
   </div>
 
   <div id="loaderOverlay" class="loader-overlay hidden">
@@ -305,9 +311,6 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script>
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxwOgMo1bNgT9tS8H9A4oFE-1FsH0Mxq2SLReqnqAhjtOsJscOVKHN7ygYaxdK32O6b/exec";
-  </script>
   <script src="app.js"></script>
 </body>
 </html>
