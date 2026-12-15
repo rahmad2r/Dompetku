@@ -1,3 +1,6 @@
+// PASTIKAN URL DI BAWAH INI DIISI DENGAN URL WEB APP (/exec) GAS ANDA
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxwOgMo1bNgT9tS8H9A4oFE-1FsH0Mxq2SLReqnqAhjtOsJscOVKHN7ygYaxdK32O6b/exec';
+
 var appState = {
   role: 'Suami',
   data: null,
@@ -147,7 +150,12 @@ function renderAll() {
 function setTrxType(type, btn) {
   appState.trxType = type;
   document.querySelectorAll('.type-btn').forEach(function(b) { b.classList.remove('active'); });
-  btn.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+  } else {
+    var targetBtn = document.querySelector('.type-btn[data-type="' + type + '"]');
+    if (targetBtn) targetBtn.classList.add('active');
+  }
 
   var grpTujuan = document.getElementById('groupDompetTujuan');
   var grpKat = document.getElementById('groupKategori');
@@ -187,8 +195,79 @@ function populateCategoryDropdown() {
   document.getElementById('editKatSelect').innerHTML = editHtml;
 }
 
+function openAddTab() {
+  resetTrxForm();
+  switchTab('add');
+}
+
+function resetTrxForm() {
+  var trxIdEl = document.getElementById('trxId');
+  var formTitleEl = document.getElementById('trxFormTitle');
+  var btnCancelEl = document.getElementById('btnCancelEdit');
+
+  if (trxIdEl) trxIdEl.value = '';
+  if (formTitleEl) formTitleEl.textContent = 'Catat Transaksi Baru';
+  document.getElementById('btnSaveTrx').textContent = 'Simpan Transaksi';
+  if (btnCancelEl) btnCancelEl.classList.add('hidden');
+
+  document.getElementById('trxNominal').value = '';
+  document.getElementById('trxCatatan').value = '';
+
+  var today = new Date();
+  var yyyy = today.getFullYear();
+  var mm = String(today.getMonth() + 1).padStart(2, '0');
+  var dd = String(today.getDate()).padStart(2, '0');
+  document.getElementById('trxTanggal').value = yyyy + '-' + mm + '-' + dd;
+  document.getElementById('trxPencatat').value = appState.role;
+
+  setTrxType('Keluar');
+}
+
+function editTransaction(trxId) {
+  if (!appState.data || !appState.data.transactions) return;
+  var trx = appState.data.transactions.find(function(item) { return item.id === trxId; });
+  if (!trx) {
+    showToast('Data transaksi tidak ditemukan.');
+    return;
+  }
+
+  var trxIdEl = document.getElementById('trxId');
+  var formTitleEl = document.getElementById('trxFormTitle');
+  var btnCancelEl = document.getElementById('btnCancelEdit');
+
+  if (trxIdEl) trxIdEl.value = trx.id;
+  if (formTitleEl) formTitleEl.textContent = 'Edit Transaksi';
+  document.getElementById('btnSaveTrx').textContent = 'Simpan Perubahan';
+  if (btnCancelEl) btnCancelEl.classList.remove('hidden');
+
+  setTrxType(trx.tipe);
+
+  document.getElementById('trxNominal').value = formatNumberOnly(trx.nominal);
+  document.getElementById('trxTanggal').value = trx.tanggal;
+  document.getElementById('trxPencatat').value = trx.pencatat;
+  document.getElementById('trxDompetAsal').value = trx.dompetAsal;
+
+  if (trx.tipe === 'Transfer') {
+    document.getElementById('trxDompetTujuan').value = trx.dompetTujuan;
+  } else {
+    document.getElementById('trxKategori').value = trx.kategori;
+  }
+
+  document.getElementById('trxCatatan').value = trx.catatan || '';
+
+  switchTab('add');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelEditTransaction() {
+  resetTrxForm();
+  switchTab('history');
+}
+
 async function submitTransaction(e) {
   e.preventDefault();
+  var trxIdEl = document.getElementById('trxId');
+  var editId = trxIdEl ? trxIdEl.value : '';
   var rawNominal = document.getElementById('trxNominal').value.replace(/\D/g, '');
   var nominal = Number(rawNominal);
 
@@ -198,6 +277,7 @@ async function submitTransaction(e) {
   }
 
   var payload = {
+    id: editId,
     tipe: appState.trxType,
     nominal: nominal,
     tanggal: document.getElementById('trxTanggal').value,
@@ -210,24 +290,24 @@ async function submitTransaction(e) {
 
   var btn = document.getElementById('btnSaveTrx');
   btn.disabled = true;
-  btn.textContent = 'Menyimpan...';
+  btn.textContent = editId ? 'Menyimpan Perubahan...' : 'Menyimpan...';
 
   try {
-    var res = await callGasApi({ action: 'saveTransaction', payload: payload });
+    var actionName = editId ? 'updateTransaction' : 'saveTransaction';
+    var res = await callGasApi({ action: actionName, payload: payload });
     btn.disabled = false;
-    btn.textContent = 'Simpan Transaksi';
     if (res.success) {
       showToast(res.message);
-      document.getElementById('trxNominal').value = '';
-      document.getElementById('trxCatatan').value = '';
-      switchTab('dashboard');
+      resetTrxForm();
+      switchTab(editId ? 'history' : 'dashboard');
       loadData();
     } else {
+      btn.textContent = editId ? 'Simpan Perubahan' : 'Simpan Transaksi';
       showToast(res.message);
     }
   } catch (err) {
     btn.disabled = false;
-    btn.textContent = 'Simpan Transaksi';
+    btn.textContent = editId ? 'Simpan Perubahan' : 'Simpan Transaksi';
     showToast('Error: ' + err.message);
   }
 }
@@ -296,15 +376,18 @@ function renderExpenseChart() {
   });
 }
 
-function buildTrxCard(t, allowDelete) {
+function buildTrxCard(t, allowActions) {
   var sign = t.tipe === 'Masuk' ? '+' : (t.tipe === 'Keluar' ? '-' : '⇄');
   var dompetInfo = t.tipe === 'Transfer'
     ? (t.dompetAsal + ' → ' + t.dompetTujuan)
     : t.dompetAsal;
   var title = t.catatan ? t.catatan : t.kategori;
 
-  var delBtn = allowDelete
-    ? '<button class="btn-del-trx" onclick="handleDeleteTrx(\'' + t.id + '\')">Hapus</button>'
+  var actionBtns = allowActions
+    ? '<div class="trx-actions">' +
+        '<button class="btn-edit-trx" onclick="editTransaction(\'' + t.id + '\')">Edit</button>' +
+        '<button class="btn-del-trx" onclick="handleDeleteTrx(\'' + t.id + '\')">Hapus</button>' +
+      '</div>'
     : '';
 
   return '<div class="trx-item">' +
@@ -317,7 +400,7 @@ function buildTrxCard(t, allowDelete) {
     '</div>' +
     '<div class="trx-right">' +
       '<span class="trx-amount ' + t.tipe + '">' + (t.tipe === 'Masuk' ? '+' : (t.tipe === 'Keluar' ? '-' : '')) + formatRp(t.nominal) + '</span>' +
-      delBtn +
+      actionBtns +
     '</div>' +
   '</div>';
 }
