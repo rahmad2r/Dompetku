@@ -1,4 +1,4 @@
-// PASTIKAN URL DI BAWAH INI DIISI DENGAN URL WEB APP (/exec) GAS ANDA
+// GANTI URL DI BAWAH INI DENGAN URL WEB APP GOOGLE APPS SCRIPT (/exec) ANDA
 const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxwOgMo1bNgT9tS8H9A4oFE-1FsH0Mxq2SLReqnqAhjtOsJscOVKHN7ygYaxdK32O6b/exec';
 
 var appState = {
@@ -9,12 +9,17 @@ var appState = {
 };
 
 async function callGasApi(payload) {
+  if (!GAS_API_URL || GAS_API_URL.indexOf('http') !== 0) {
+    throw new Error('URL Web App GAS belum diisi di app.js');
+  }
   const response = await fetch(GAS_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   });
-  if (!response.ok) throw new Error('Gagal terhubung ke server Google Sheets');
+  if (!response.ok) {
+    throw new Error('Gagal terhubung ke server (' + response.status + ')');
+  }
   return await response.json();
 }
 
@@ -69,7 +74,7 @@ async function handleLogin() {
   } catch (err) {
     btn.disabled = false;
     btn.textContent = 'Masuk Aplikasi';
-    errEl.textContent = 'Error: ' + err.message;
+    errEl.textContent = 'Terjadi kesalahan: ' + err.message;
   }
 }
 
@@ -201,14 +206,10 @@ function openAddTab() {
 }
 
 function resetTrxForm() {
-  var trxIdEl = document.getElementById('trxId');
-  var formTitleEl = document.getElementById('trxFormTitle');
-  var btnCancelEl = document.getElementById('btnCancelEdit');
-
-  if (trxIdEl) trxIdEl.value = '';
-  if (formTitleEl) formTitleEl.textContent = 'Catat Transaksi Baru';
+  document.getElementById('trxId').value = '';
+  document.getElementById('trxFormTitle').textContent = 'Catat Transaksi Baru';
   document.getElementById('btnSaveTrx').textContent = 'Simpan Transaksi';
-  if (btnCancelEl) btnCancelEl.classList.add('hidden');
+  document.getElementById('btnCancelEdit').classList.add('hidden');
 
   document.getElementById('trxNominal').value = '';
   document.getElementById('trxCatatan').value = '';
@@ -231,14 +232,10 @@ function editTransaction(trxId) {
     return;
   }
 
-  var trxIdEl = document.getElementById('trxId');
-  var formTitleEl = document.getElementById('trxFormTitle');
-  var btnCancelEl = document.getElementById('btnCancelEdit');
-
-  if (trxIdEl) trxIdEl.value = trx.id;
-  if (formTitleEl) formTitleEl.textContent = 'Edit Transaksi';
+  document.getElementById('trxId').value = trx.id;
+  document.getElementById('trxFormTitle').textContent = 'Edit Transaksi';
   document.getElementById('btnSaveTrx').textContent = 'Simpan Perubahan';
-  if (btnCancelEl) btnCancelEl.classList.remove('hidden');
+  document.getElementById('btnCancelEdit').classList.remove('hidden');
 
   setTrxType(trx.tipe);
 
@@ -266,8 +263,7 @@ function cancelEditTransaction() {
 
 async function submitTransaction(e) {
   e.preventDefault();
-  var trxIdEl = document.getElementById('trxId');
-  var editId = trxIdEl ? trxIdEl.value : '';
+  var editId = document.getElementById('trxId').value;
   var rawNominal = document.getElementById('trxNominal').value.replace(/\D/g, '');
   var nominal = Number(rawNominal);
 
@@ -354,13 +350,17 @@ function renderExpenseChart() {
   canvas.classList.remove('hidden');
   emptyMsg.classList.add('hidden');
 
+  var labels = cats.map(function(c) { return c.nama; });
+  var values = cats.map(function(c) { return c.terpakai; });
+  var colors = cats.map(function(c) { return c.warna; });
+
   appState.chartInstance = new Chart(canvas.getContext('2d'), {
     type: 'doughnut',
     data: {
-      labels: cats.map(function(c) { return c.nama; }),
+      labels: labels,
       datasets: [{
-        data: cats.map(function(c) { return c.terpakai; }),
-        backgroundColor: cats.map(function(c) { return c.warna; }),
+        data: values,
+        backgroundColor: colors,
         borderWidth: 2,
         borderColor: '#ffffff'
       }]
@@ -411,18 +411,60 @@ function renderRecentTransactions() {
   document.getElementById('recentTransactionsList').innerHTML = html || '<p class="empty-state">Belum ada transaksi di bulan ini.</p>';
 }
 
+function resetHistoryDateFilter() {
+  document.getElementById('filterStartDate').value = '';
+  document.getElementById('filterEndDate').value = '';
+  renderHistoryList();
+}
+
 function renderHistoryList() {
   if (!appState.data) return;
   var keyword = document.getElementById('searchTrx').value.toLowerCase();
   var tipeFilter = document.getElementById('filterTipeTrx').value;
+  var startDate = document.getElementById('filterStartDate').value;
+  var endDate = document.getElementById('filterEndDate').value;
 
   var filtered = appState.data.transactions.filter(function(t) {
     var matchTipe = tipeFilter === 'ALL' || t.tipe === tipeFilter;
     var matchText = t.kategori.toLowerCase().indexOf(keyword) !== -1 ||
                     t.catatan.toLowerCase().indexOf(keyword) !== -1 ||
                     t.dompetAsal.toLowerCase().indexOf(keyword) !== -1;
-    return matchTipe && matchText;
+    var matchStart = !startDate || t.tanggal >= startDate;
+    var matchEnd = !endDate || t.tanggal <= endDate;
+    return matchTipe && matchText && matchStart && matchEnd;
   });
+
+  var totalNominal = 0;
+  filtered.forEach(function(t) {
+    if (tipeFilter === 'ALL') {
+      if (t.tipe === 'Masuk') totalNominal += Number(t.nominal) || 0;
+      else if (t.tipe === 'Keluar') totalNominal -= Number(t.nominal) || 0;
+    } else {
+      totalNominal += Number(t.nominal) || 0;
+    }
+  });
+
+  var labelEl = document.getElementById('historySummaryLabel');
+  var subEl = document.getElementById('historySummarySub');
+  var totalEl = document.getElementById('historyTotalAmount');
+
+  var tipeText = tipeFilter === 'ALL' ? 'Selisih Masuk - Keluar'
+               : (tipeFilter === 'Keluar' ? 'Total Pengeluaran'
+               : (tipeFilter === 'Masuk' ? 'Total Pemasukan' : 'Total Transfer'));
+
+  var rangeText = (startDate || endDate)
+    ? ((startDate || 'Awal') + ' s/d ' + (endDate || 'Akhir'))
+    : 'Semua tanggal di bulan terpilih';
+
+  labelEl.textContent = tipeText + ' (' + filtered.length + ' transaksi)';
+  subEl.textContent = rangeText;
+
+  totalEl.className = 'summary-total ' + (tipeFilter !== 'ALL' ? tipeFilter : (totalNominal < 0 ? 'Keluar' : 'Masuk'));
+  if (tipeFilter === 'ALL' && totalNominal < 0) {
+    totalEl.textContent = '-' + formatRp(Math.abs(totalNominal));
+  } else {
+    totalEl.textContent = formatRp(totalNominal);
+  }
 
   var html = filtered.map(function(t) { return buildTrxCard(t, true); }).join('');
   document.getElementById('fullTransactionsList').innerHTML = html || '<p class="empty-state">Tidak ada transaksi yang cocok.</p>';
@@ -498,7 +540,14 @@ async function handleSaveCategory() {
 
   showLoader(true);
   try {
-    var res = await callGasApi({ action: 'saveCategoryBudget', id: id, tipe: tipe, nama: nama, limit: limit, warna: warna });
+    var res = await callGasApi({
+      action: 'saveCategoryBudget',
+      id: id,
+      tipe: tipe,
+      nama: nama,
+      limit: limit,
+      warna: warna
+    });
     showLoader(false);
     showToast(res.message);
     if (res.success) loadData();
