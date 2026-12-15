@@ -4,8 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Keuangan Keluarga</title>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#059669">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="style.css">
@@ -34,6 +32,7 @@
   <!-- APLIKASI UTAMA -->
   <div id="appContainer" class="app-wrapper hidden">
 
+    <!-- HEADER EMERALD -->
     <header class="app-header">
       <div class="header-top">
         <div>
@@ -45,6 +44,7 @@
         </div>
       </div>
 
+      <!-- KARTU SALDO TOTAL -->
       <div class="balance-card">
         <div class="balance-label">Total Saldo Semua Dompet</div>
         <div class="balance-amount" id="totalSaldoText">Rp 0</div>
@@ -68,6 +68,7 @@
       </div>
     </header>
 
+    <!-- KONTEN TAB -->
     <main class="main-content">
 
       <!-- TAB 1: DASHBOARD -->
@@ -171,7 +172,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: ANGGARAN -->
+      <!-- TAB 3: ANGGARAN (BUDGETING) -->
       <section id="tab-budget" class="tab-panel">
         <div class="card">
           <div class="section-header">
@@ -185,15 +186,38 @@
 
       <!-- TAB 4: RIWAYAT LENGKAP -->
       <section id="tab-history" class="tab-panel">
-        <div class="card filter-bar">
-          <input type="text" id="searchTrx" class="form-control" placeholder="Cari catatan / kategori..." oninput="renderHistoryList()">
-          <select id="filterTipeTrx" class="form-control" onchange="renderHistoryList()">
-            <option value="ALL">Semua Tipe</option>
-            <option value="Keluar">Pengeluaran</option>
-            <option value="Masuk">Pemasukan</option>
-            <option value="Transfer">Transfer</option>
-          </select>
+        <div class="card filter-card">
+          <div class="filter-bar">
+            <input type="text" id="searchTrx" class="form-control" placeholder="Cari catatan / kategori..." oninput="renderHistoryList()">
+            <select id="filterTipeTrx" class="form-control" onchange="renderHistoryList()">
+              <option value="ALL">Semua Tipe</option>
+              <option value="Keluar">Pengeluaran</option>
+              <option value="Masuk">Pemasukan</option>
+              <option value="Transfer">Transfer</option>
+            </select>
+          </div>
+
+          <div class="date-filter-row">
+            <div class="date-field">
+              <label for="filterStartDate">Dari Tanggal</label>
+              <input type="date" id="filterStartDate" class="form-control" onchange="renderHistoryList()">
+            </div>
+            <div class="date-field">
+              <label for="filterEndDate">Sampai Tanggal</label>
+              <input type="date" id="filterEndDate" class="form-control" onchange="renderHistoryList()">
+            </div>
+            <button type="button" class="btn-reset-date" onclick="resetHistoryDateFilter()" title="Reset Filter Tanggal">Reset</button>
+          </div>
+
+          <div class="history-summary-box">
+            <div>
+              <span class="summary-label" id="historySummaryLabel">Total Transaksi (0 data)</span>
+              <small class="summary-sub" id="historySummarySub">Semua tipe transaksi</small>
+            </div>
+            <strong class="summary-total" id="historyTotalAmount">Rp 0</strong>
+          </div>
         </div>
+
         <div id="fullTransactionsList" class="trx-list"></div>
       </section>
 
@@ -282,6 +306,7 @@
 
     </main>
 
+    <!-- NAVIGASI BAWAH (BOTTOM BAR) -->
     <nav class="bottom-nav">
       <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
         <span class="nav-icon">📊</span>
@@ -306,6 +331,7 @@
 
   </div>
 
+  <!-- LOADING & TOAST -->
   <div id="loaderOverlay" class="loader-overlay hidden">
     <div class="spinner"></div>
   </div>
